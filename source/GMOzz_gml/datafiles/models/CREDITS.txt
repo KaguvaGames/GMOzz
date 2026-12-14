@@ -1,0 +1,17 @@
+Models used by the GMOzz demo
+=============================
+
+hero_*.ozz (a character and ten of its animations)
+  Universal Animation Library by Quaternius (https://quaternius.com): CC0 1.0. Converted to ozz files by the ozz-animation
+  project (media/bin/quaternius of ozz-animation 0.17.0); its author, Paul Laulhe, allowed ozz to redistribute the package
+  under its MIT licence. Only the file names were changed.
+
+fox.glb (Fox), from the Khronos glTF Sample Assets (https://github.com/KhronosGroup/glTF-Sample-Assets)
+  (c) 2014 PixelMannen, model: CC0 1.0
+  (c) 2014 tomkranis, rigging and animation: CC BY 4.0
+  (c) 2017 @AsoboStudio and @scurest, conversion to glTF: CC BY 4.0
+
+fox_reference.json: poses of fox.glb worked out by tools/make_reference.py, for the autotest
+
+Licences: CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/legalcode
+          CC BY 4.0 https://creativecommons.org/licenses/by/4.0/legalcode

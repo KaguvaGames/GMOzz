@@ -1,0 +1,10 @@
+{
+  "$GMScript":"v1",
+  "%Name":"GMOzz_Tools",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"GMOzz_Tools",
+  "parent":{"name":"GMOzz","path":"folders/GMOzz.yy",},
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}

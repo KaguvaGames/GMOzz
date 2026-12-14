@@ -1,0 +1,61 @@
+{
+  "timeout": 1200000,
+  "steps": [
+    {
+      "until": "shot 7 Tests a",
+      "timeout": 400000
+    },
+    {
+      "shot": "7_tests"
+    },
+    {
+      "until": "shot 1 Player a",
+      "timeout": 90000
+    },
+    {
+      "shot": "1a"
+    },
+    {
+      "until": "shot 2 Look a",
+      "timeout": 90000
+    },
+    {
+      "shot": "2a"
+    },
+    {
+      "until": "shot 3 Feet a",
+      "timeout": 90000
+    },
+    {
+      "shot": "3a"
+    },
+    {
+      "until": "shot 4 Layers a",
+      "timeout": 90000
+    },
+    {
+      "shot": "4a"
+    },
+    {
+      "until": "shot 5 GLB a",
+      "timeout": 90000
+    },
+    {
+      "shot": "5a"
+    },
+    {
+      "until": "shot 6 Crowd a",
+      "timeout": 90000
+    },
+    {
+      "shot": "6a"
+    },
+    {
+      "until": "RESULT=",
+      "timeout": 500000
+    },
+    {
+      "shot": "8_benchmark"
+    }
+  ]
+}

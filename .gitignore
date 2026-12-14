@@ -1,0 +1,11 @@
+# build trees
+**/source/out/
+**/source/build/
+output/
+# binaries built by CMake into the extension folder
+source/GMOzz_gml/extensions/GMOzz/*.pdb
+source/GMOzz_gml/extensions/GMOzz/*.lib
+source/GMOzz_gml/extensions/GMOzz/*.exp
+.DS_Store
+_work/
+_dl/

@@ -1,0 +1,4 @@
+ozz-animation 0.17.0
+https://github.com/guillaumeblanc/ozz-animation tag 0.17.0, commit 83b35f166a2a7891b17c9839e79ade7602720962
+source archive sha256 22b4401c77a2be68acb0a8aa2e857f94dbaccfed3ab25e304a1ddea4c546e86b
+Only the base, animation/runtime, animation/offline and geometry headers and sources; no tools, samples or their dependencies. Files are unchanged.

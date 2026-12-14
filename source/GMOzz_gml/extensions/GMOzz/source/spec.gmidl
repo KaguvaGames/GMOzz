@@ -1,0 +1,784 @@
+[gml_api]
+module GMOzz;
+
+// GMOzz: skeletal animation for GameMaker with ozz-animation (MIT licence, Guillaume Blanc). Written by
+// tools/make_spec.py: edit that, not this file.
+//
+// Handles: everything you create is a real > 0 that stays unique: a handle of something destroyed is never valid again.
+// A function that creates something returns 0 when it fails. Functions that change something return an OzzError
+// (Ok = 0). ozz_last_error() says what went wrong in the last call.
+//
+// Spaces: MODEL space is the space of the file (glTF and ozz: y up, metres, the character faces +z). WORLD space is your
+// room. ozz_skeleton_set_axes says how to get from one to the other (the default turns glTF into GameMaker's usual
+// z-up room), and ozz_character_place puts each character in the room. Angles are GameMaker degrees.
+//
+// Buffers: little-endian records, described at each function. Functions that write return how much they wrote.
+
+// Result of functions that change something, and of ozz_last_error_code()
+[global, bind = typed_gml]
+enum OzzError : int32
+{
+    Ok = 0,
+    InvalidHandle = -1,     // not a handle of the right kind, or it was destroyed
+    InvalidArgument = -2,     // a value out of range (ozz_last_error() says which)
+    BufferTooSmall = -3,     // the result does not fit in the buffer
+    InvalidData = -4,     // the file is damaged, or not one GMOzz reads
+    NotSupported = -5,
+    Mismatch = -6,     // the animation, mask or mesh belongs to another skeleton
+    NotFound = -7     // no joint, curve or file of that name
+}
+
+// Kind of a handle (ozz_handle_kind)
+[global, bind = typed_gml]
+enum OzzKind : int32
+{
+    None = 0,
+    Skeleton = 1,
+    Animation = 2,
+    Raw = 3,     // an animation you can still edit
+    Mesh = 4,
+    Skin = 5,
+    Mask = 6,
+    Gltf = 7,
+    Builder = 8,     // a skeleton being built
+    Character = 9,
+    Playback = 10,     // an animation playing on a character
+    Ik = 11,     // two-bone IK of a character
+    Aim = 12,     // look-at of a character
+    Foot = 13     // foot placement of a character
+}
+
+// Which way is up and forward (the same numbers as GltfAxes in GMglTF)
+[global, bind = typed_gml]
+enum OzzAxes : int32
+{
+    Gltf = 0,     // right-handed, y up, faces +z: glTF and ozz files
+    YUpLeftHanded = 1,     // y up, faces -z
+    ZUpLeftHanded = 2,     // z up, faces +y: the usual 3D room in GameMaker
+    ZUpRightHanded = 3     // z up, faces -y
+}
+
+// What the keys of ozz_raw_set_keys move
+[global, bind = typed_gml]
+enum OzzChannel : int32
+{
+    Translation = 0,     // f32 time, x, y, z
+    Rotation = 1,     // f32 time, x, y, z, w
+    Scale = 2     // f32 time, x, y, z
+}
+
+// Records of ozz_raw_add_frame
+[global, bind = typed_gml]
+enum OzzFrame : int32
+{
+    Joints = 0,     // 10 f32 per joint, relative to its parent: translation xyz, rotation xyzw, scale xyz
+    SourceMatrices = 1     // 16 f32 per node of the source model, in model space: gltf_pose_write_nodes of GMglTF. The node of a joint is ozz_skeleton_joint_source
+}
+
+// What ozz_raw_extract_motion takes out of the animation; add them together
+[global, bind = typed_gml]
+enum OzzMotion : int32
+{
+    Plane = 1,     // movement along the ground
+    Height = 2,     // movement up and down
+    Yaw = 4,     // turning around the up axis
+    Loop = 8     // the first and the last frame are the same pose: hides small differences between them
+}
+
+// Layout of the matrices for a shader
+[global, bind = typed_gml]
+enum OzzLayout : int32
+{
+    Mat3x4 = 0,     // 12 f32 per joint: the three rows of the matrix, one vec4 each (the fourth row is always 0 0 0 1)
+    Mat4 = 1     // 16 f32 per joint, as in matrix_build
+}
+
+// Space of the matrices
+[global, bind = typed_gml]
+enum OzzSpace : int32
+{
+    World = 0,     // the place of the character included
+    Model = 1     // only the axes of ozz_skeleton_set_axes: set the place with matrix_set(matrix_world, ...)
+}
+
+// First argument of the ozz_on_event callback
+[global, bind = typed_gml]
+enum OzzEventKind : int32
+{
+    Marker = 0,     // an event of ozz_animation_add_event
+    End = 1     // an animation that does not loop reached its end
+}
+
+// ozz_character_get / ozz_character_set
+[global, bind = typed_gml]
+enum OzzCharacterParam : int32
+{
+    Skeleton = 0,     // read only
+    Group = 1,     // characters are updated and written by group. Default 0
+    User = 2,     // your own number (an instance id). Default noone
+    Visible = 3,     // 0 / 1: hidden characters keep time, events and root motion, but cost no pose and are skipped by ozz_write_skins. Default 1
+    Speed = 4,     // multiplies the speed of every animation. Default 1
+    X = 5,     // place in the room
+    Y = 6,
+    Z = 7,
+    Yaw = 8,     // degrees around the up axis, as in matrix_build
+    Scale = 9,
+    RootMotion = 10,     // 0 / 1: ozz_update moves the character by the root motion of its animations. Default 0
+    MotionX = 11,     // read only: how far the animations moved it in the last update, in the room
+    MotionY = 12,     // read only
+    MotionZ = 13,     // read only
+    MotionYaw = 14,     // read only: degrees
+    FootWeight = 15,     // 0 - 1: all the foot placement of the character. Default 1
+    PelvisOffset = 16,     // read only: how far foot placement moved the hips, up is positive
+    PelvisTime = 17,     // seconds the hips need to follow the ground. Default 0.1
+    Layers = 18     // read only: layers in use
+}
+
+// ozz_layer_get / ozz_layer_set
+[global, bind = typed_gml]
+enum OzzLayerParam : int32
+{
+    Weight = 0,     // 0 - 1. Default 1
+    Additive = 1,     // 0 / 1: adds its (additive) animations on top of the layers below. Default 0
+    Mask = 2,     // mask handle, 0 = every joint
+    Playbacks = 3     // read only: animations playing on it
+}
+
+// ozz_playback_get / ozz_playback_set
+[global, bind = typed_gml]
+enum OzzPlaybackParam : int32
+{
+    Time = 0,     // seconds
+    Phase = 1,     // 0 - 1 through the animation
+    Speed = 2,     // Default 1; negative plays backwards
+    Loop = 3,     // 0 / 1
+    Duration = 4,     // read only: seconds (of the mix, for a blend space)
+    Weight = 5,     // read only: its share of the layer now, 0 - 1
+    BlendX = 6,     // blend spaces: the point to mix for, such as the speed of the character
+    BlendY = 7,
+    FadeOut = 8,     // animations that do not loop: seconds before the end in which it fades out, so the layers below show again, and then it is gone. Default 0 = it stays on its last frame
+    Ended = 9,     // read only: 0 / 1
+    Animation = 10,     // read only: the animation with the largest share
+    Layer = 11,     // read only
+    Character = 12     // read only
+}
+
+// ozz_ik_get / ozz_ik_set
+[global, bind = typed_gml]
+enum OzzIkParam : int32
+{
+    Weight = 0,     // 0 - 1. Default 1
+    Soften = 1,     // 0 - 1: smaller slows the limb down before it is fully stretched. Default 1
+    Twist = 2,     // degrees: turns the elbow or knee around the line from the first joint to the target
+    Reached = 3,     // read only: 0 / 1: the target is close enough for the limb
+    AxisX = 4,     // the axis the middle joint bends around, in its own space. Found by itself; set it for limbs that never bend in their animations
+    AxisY = 5,
+    AxisZ = 6
+}
+
+// ozz_aim_get / ozz_aim_set
+[global, bind = typed_gml]
+enum OzzAimParam : int32
+{
+    Weight = 0,     // 0 - 1. Default 1
+    MaxAngle = 1,     // degrees the target may be away from straight ahead. Default 80
+    Time = 2,     // seconds it needs to follow the target. Default 0.1
+    ChainWeight = 3,     // 0 - 1: how much of the turn the joints below it share (neck and spine). Default 0.5
+    ForwardX = 4,     // the direction it looks at rest, in model space. Default: the way the character faces
+    ForwardY = 5,
+    ForwardZ = 6,
+    OffsetX = 7,     // where the eyes or the barrel are, from the joint, at rest, in model space. Default 0
+    OffsetY = 8,
+    OffsetZ = 9,
+    Reached = 10,     // read only: 0 / 1
+    Angle = 11     // read only: degrees the target is away from straight ahead
+}
+
+// ozz_foot_get / ozz_foot_set
+[global, bind = typed_gml]
+enum OzzFootParam : int32
+{
+    Weight = 0,     // 0 - 1. Default 1
+    Height = 1,     // height of the ankle above the sole, in the room
+    Align = 2,     // 0 - 1: how much the foot turns with the slope. Default 1
+    Time = 3,     // seconds it needs to follow the ground. Default 0.08
+    X = 4,     // read only: where the animation puts the ankle, in the room. Look for the ground here
+    Y = 5,     // read only
+    Z = 6,     // read only
+    Lift = 7,     // read only: how high the animation holds the ankle above its place on flat ground
+    Reached = 8     // read only: 0 / 1
+}
+
+// ozz_stat
+[global, bind = typed_gml]
+enum OzzStat : int32
+{
+    Threads = 0,     // threads in use, the game thread included
+    Simd = 1,     // 4 = SSE2 / WebAssembly SIMD, 1 = plain code
+    Characters = 2,
+    Posed = 3,     // characters posed by the last ozz_update
+    UpdateMs = 4,     // milliseconds of the last ozz_update
+    WriteMs = 5,     // milliseconds of the last ozz_write_skins
+    Handles = 6     // things alive
+}
+
+// A point or a direction
+[global]
+class `[[OzzVec3]]` prototype Object
+{
+    [field] property x : real { get; set; }
+    [field] property y : real { get; set; }
+    [field] property z : real { get; set; }
+}
+
+// A bounding box
+[global]
+class `[[OzzBox]]` prototype Object
+{
+    [field] property x1 : real { get; set; }
+    [field] property y1 : real { get; set; }
+    [field] property z1 : real { get; set; }
+    [field] property x2 : real { get; set; }
+    [field] property y2 : real { get; set; }
+    [field] property z2 : real { get; set; }
+}
+
+// A movement
+[global]
+class `[[OzzMove]]` prototype Object
+{
+    [field] property x : real { get; set; }
+    [field] property y : real { get; set; }
+    [field] property z : real { get; set; }
+    // degrees
+    [field] property yaw : real { get; set; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// General
+// ---------------------------------------------------------------------------------------------------------------------
+
+// "GMOzz 1.0.0 (ozz-animation 0.17.0)"
+[global, bind = typed_gml]
+function ozz_get_version() : string;
+
+// OzzError of the last call (Ok when it worked)
+[global, bind = typed_gml]
+function ozz_last_error_code() : int32;
+
+// Message of the last call that failed ("" after a call that worked)
+[global, bind = typed_gml]
+function ozz_last_error() : string;
+
+// true while `handle` is something alive
+[global, bind = typed_gml]
+function ozz_is_valid(handle : real) : bool;
+
+// OzzKind of a handle (it may be destroyed already)
+[global, bind = typed_gml]
+function ozz_handle_kind(handle : real) : int32;
+
+// Destroys anything you created. Characters keep what they use: you may destroy an animation or a skeleton that is still in use
+[global, bind = typed_gml]
+function ozz_destroy(handle : real) : int32;
+
+// Destroys everything. Also runs by itself when the game ends
+[global, finish_fn, bind = typed_gml]
+function ozz_destroy_all() : unit;
+
+// Threads for ozz_update and ozz_write_skins, 1 - 16. Returns how many it uses (always 1 on HTML5). Default 1
+[global, bind = typed_gml]
+function ozz_set_threads(count : int32) : int32;
+
+// OzzStat value
+[global, bind = typed_gml]
+function ozz_stat(which : int32) : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Files. ozz_load_file() in GMOzz_Tools loads by file name
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Loads one ozz file from a buffer: skeleton.ozz, animation.ozz, raw animations, the mesh.ozz of the ozz samples, or what ozz_save wrote. The handle is of the kind the file holds. 0 = failed
+[global, bind = typed_gml]
+function ozz_load_buffer([type_hint = buffer] buffer : gmval, offset : int32, size : int32) : real;
+
+// Bytes the last ozz_load_buffer used: add them to the offset to find the next object of the same file
+[global, bind = typed_gml]
+function ozz_load_end() : int32;
+
+// Bytes ozz_save needs for a skeleton, an animation or a raw animation. 0 = failed
+[global, bind = typed_gml]
+function ozz_save_size(handle : real) : int32;
+
+// Writes it in the format of ozz, which the tools of ozz read too. Returns the bytes written
+[global, bind = typed_gml]
+function ozz_save(handle : real, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Skeletons
+// ---------------------------------------------------------------------------------------------------------------------
+
+// How its model space becomes the room: the OzzAxes of the file, the OzzAxes of your room, and pixels per unit. Default: Gltf, ZUpLeftHanded, 1
+[global, bind = typed_gml]
+function ozz_skeleton_set_axes(skeleton : real, from : int32, to : int32, scale : real) : int32;
+
+// The direction the character faces in its file, for files that do not follow their axes: (0, 0, -1) for a glTF character that looks the other way. With yaw 0 it then looks the way of OzzAxes
+[global, bind = typed_gml]
+function ozz_skeleton_set_facing(skeleton : real, x : real, y : real, z : real) : int32;
+
+// Joints. Parents always come before their children
+[global, bind = typed_gml]
+function ozz_skeleton_joint_count(skeleton : real) : int32;
+
+// 
+[global, bind = typed_gml]
+function ozz_skeleton_joint_name(skeleton : real, joint : int32) : string;
+
+// Index of a joint, -1 = there is none. Whole name first, then a name that ends with it ("Head" finds "mixamorig:Head")
+[global, bind = typed_gml]
+function ozz_skeleton_find_joint(skeleton : real, name : string) : int32;
+
+// -1 for a root
+[global, bind = typed_gml]
+function ozz_skeleton_joint_parent(skeleton : real, joint : int32) : int32;
+
+// Node of the glTF file, or number of the ozz_skeleton_builder_add call, the joint came from. -1 = unknown
+[global, bind = typed_gml]
+function ozz_skeleton_joint_source(skeleton : real, joint : int32) : int32;
+
+// Rest pose, 10 f32 per joint relative to its parent: translation xyz, rotation xyzw, scale xyz. Returns the joints written
+[global, bind = typed_gml]
+function ozz_skeleton_read_rest(skeleton : real, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// Starts a skeleton made by code. axes: the OzzAxes of the numbers you will give
+[global, bind = typed_gml]
+function ozz_skeleton_builder_create(axes : int32) : real;
+
+// Adds a joint with its rest pose relative to its parent. parent: what this function returned for the parent, -1 = a root. Returns its number, -1 = failed
+[global, bind = typed_gml]
+function ozz_skeleton_builder_add(builder : real, parent : int32, name : string, tx : real, ty : real, tz : real, qx : real, qy : real, qz : real, qw : real, sx : real, sy : real, sz : real) : int32;
+
+// Makes the skeleton and destroys the builder. The joints are sorted: ozz_skeleton_joint_source says which is which
+[global, bind = typed_gml]
+function ozz_skeleton_builder_finish(builder : real) : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Masks: a weight for each joint, for layers that move only a part of the body
+// ---------------------------------------------------------------------------------------------------------------------
+
+// A mask with the same weight on every joint
+[global, bind = typed_gml]
+function ozz_mask_create(skeleton : real, weight : real) : real;
+
+// One joint
+[global, bind = typed_gml]
+function ozz_mask_set(mask : real, joint : int32, weight : real) : int32;
+
+// A joint and everything below it
+[global, bind = typed_gml]
+function ozz_mask_set_branch(mask : real, joint : int32, weight : real) : int32;
+
+// 
+[global, bind = typed_gml]
+function ozz_mask_get(mask : real, joint : int32) : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Animations
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Seconds
+[global, bind = typed_gml]
+function ozz_animation_duration(animation : real) : real;
+
+// 
+[global, bind = typed_gml]
+function ozz_animation_name(animation : real) : string;
+
+// Joints it was made for: it must be the count of the skeleton
+[global, bind = typed_gml]
+function ozz_animation_joint_count(animation : real) : int32;
+
+// Bytes in memory
+[global, bind = typed_gml]
+function ozz_animation_size(animation : real) : int32;
+
+// The pose at a time in seconds: 10 f32 per joint relative to its parent (translation, rotation xyzw, scale). Returns the joints written
+[global, bind = typed_gml]
+function ozz_animation_sample(animation : real, time : real, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// An event at a time in seconds: ozz_on_event is called when the animation passes it
+[global, bind = typed_gml]
+function ozz_animation_add_event(animation : real, time : real, name : string, value : real) : int32;
+
+// 
+[global, bind = typed_gml]
+function ozz_animation_event_count(animation : real) : int32;
+
+// 
+[global, bind = typed_gml]
+function ozz_animation_clear_events(animation : real) : int32;
+
+// A named number that changes with the animation (how wide the eyes are, how much a trail shows). count records of f32 time, value in time order. step: the value jumps from key to key
+[global, bind = typed_gml]
+function ozz_animation_add_curve(animation : real, name : string, [type_hint = buffer] buffer : gmval, offset : int32, count : int32, step : bool) : int32;
+
+// Value of a curve at a time. 0 when there is none
+[global, bind = typed_gml]
+function ozz_animation_curve(animation : real, name : string, time : real) : real;
+
+// Adds an event (value 1 = rising, 0 = falling) wherever a curve crosses the threshold, such as a foot height crossing the ground. Returns how many
+[global, bind = typed_gml]
+function ozz_animation_add_curve_events(animation : real, curve : string, threshold : real, name : string) : int32;
+
+// Root motion by hand: count records of f32 time, x, y, z, yaw (model space, degrees around its up axis), the first one all 0. count 0 = none
+[global, bind = typed_gml]
+function ozz_animation_set_motion(animation : real, [type_hint = buffer] buffer : gmval, offset : int32, count : int32) : int32;
+
+// 
+[global, bind = typed_gml]
+function ozz_animation_has_motion(animation : real) : bool;
+
+// Root motion from the start to a time, in model space (degrees around its up axis)
+[global, bind = typed_gml, type_hint = `OzzMove`]
+function ozz_animation_motion(animation : real, time : real) : gmval;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Raw animations: the ones you can still edit. Load, make or change one, then ozz_raw_build turns it into an animation
+// ---------------------------------------------------------------------------------------------------------------------
+
+// An empty one: every joint stays in the rest pose
+[global, bind = typed_gml]
+function ozz_raw_create(skeleton : real, duration : real, name : string) : real;
+
+// Keys of one joint and OzzChannel, in time order and relative to its parent. f32 records
+[global, bind = typed_gml]
+function ozz_raw_set_keys(raw : real, joint : int32, channel : int32, [type_hint = buffer] buffer : gmval, offset : int32, count : int32) : int32;
+
+// Adds the pose of every joint at a time (later than the last one). format: OzzFrame
+[global, bind = typed_gml]
+function ozz_raw_add_frame(raw : real, time : real, format : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// Turns an animation back into keys, to make it additive or to take its root motion out
+[global, bind = typed_gml]
+function ozz_raw_from_animation(animation : real, skeleton : real, frames_per_second : real) : real;
+
+// The skeleton of a raw animation that came from a file: ozz_raw_build and ozz_raw_extract_motion need it
+[global, bind = typed_gml]
+function ozz_raw_set_skeleton(raw : real, skeleton : real) : int32;
+
+// Seconds
+[global, bind = typed_gml]
+function ozz_raw_duration(raw : real) : real;
+
+// Keys of all joints together
+[global, bind = typed_gml]
+function ozz_raw_key_count(raw : real) : int32;
+
+// The pose at a time: records like ozz_animation_sample, without its compression
+[global, bind = typed_gml]
+function ozz_raw_sample(raw : real, time : real, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// Keeps only a part, in seconds
+[global, bind = typed_gml]
+function ozz_raw_crop(raw : real, start : real, finish : real) : int32;
+
+// Takes the movement of a joint out of the animation and keeps it as root motion, so the character runs on the spot and your code moves it. joint -1 = the first one that moves. flags: OzzMotion
+[global, bind = typed_gml]
+function ozz_raw_extract_motion(raw : real, joint : int32, flags : int32) : int32;
+
+// Keeps only the difference from a pose: 0 = its own first frame, or a raw animation whose first frame is the pose
+[global, bind = typed_gml]
+function ozz_raw_make_additive(raw : real, reference : real) : int32;
+
+// Makes the animation. tolerance: the largest error allowed when it removes keys, in units of the model (0.001 = 1 mm), 0 = keeps every key. The raw animation stays
+[global, bind = typed_gml]
+function ozz_raw_build(raw : real, tolerance : real) : real;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// glTF / GLB files
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Opens a .glb or .gltf file from a buffer
+[global, bind = typed_gml]
+function ozz_gltf_load_buffer([type_hint = buffer] buffer : gmval, offset : int32, size : int32) : real;
+
+// Name of a .bin or image file it still needs, "" = none
+[global, bind = typed_gml]
+function ozz_gltf_missing(gltf : real) : string;
+
+// Gives it that file. (ozz_gltf_load_file in GMOzz_Tools does all this)
+[global, bind = typed_gml]
+function ozz_gltf_add_file(gltf : real, name : string, [type_hint = buffer] buffer : gmval, offset : int32, size : int32) : int32;
+
+// 
+[global, bind = typed_gml]
+function ozz_gltf_skin_count(gltf : real) : int32;
+
+// Makes the skeleton of a skin: its joints and the nodes above and below them. skin -1 = every node of the file
+[global, bind = typed_gml]
+function ozz_gltf_skeleton(gltf : real, skin : int32) : real;
+
+// 
+[global, bind = typed_gml]
+function ozz_gltf_animation_count(gltf : real) : int32;
+
+// 
+[global, bind = typed_gml]
+function ozz_gltf_animation_name(gltf : real, index : int32) : string;
+
+// Makes a raw animation for a skeleton of ozz_gltf_skeleton. Joints are found by name, so a file with only animations works too
+[global, bind = typed_gml]
+function ozz_gltf_animation(gltf : real, index : int32, skeleton : real) : real;
+
+// Makes one mesh of everything the skeleton moves: skinned meshes, and rigid ones that hang from a joint
+[global, bind = typed_gml]
+function ozz_gltf_mesh(gltf : real, skeleton : real) : real;
+
+// 
+[global, bind = typed_gml]
+function ozz_gltf_image_count(gltf : real) : int32;
+
+// Bytes of an image file
+[global, bind = typed_gml]
+function ozz_gltf_image_size(gltf : real, index : int32) : int32;
+
+// Writes the PNG or JPEG file. (ozz_gltf_image_sprite in GMOzz_Tools makes a sprite)
+[global, bind = typed_gml]
+function ozz_gltf_image_write(gltf : real, index : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Meshes and skins
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Vertices of its triangle list
+[global, bind = typed_gml]
+function ozz_mesh_vertex_count(mesh : real) : int32;
+
+// Parts with a material each
+[global, bind = typed_gml]
+function ozz_mesh_part_count(mesh : real) : int32;
+
+// First vertex of a part
+[global, bind = typed_gml]
+function ozz_mesh_part_start(mesh : real, part : int32) : int32;
+
+// 
+[global, bind = typed_gml]
+function ozz_mesh_part_vertices(mesh : real, part : int32) : int32;
+
+// Image of the glTF file with its colours, -1 = none
+[global, bind = typed_gml]
+function ozz_mesh_part_image(mesh : real, part : int32) : int32;
+
+// Name of the material
+[global, bind = typed_gml]
+function ozz_mesh_part_name(mesh : real, part : int32) : string;
+
+// Binds a mesh to a skeleton. One skin serves any number of characters
+[global, bind = typed_gml]
+function ozz_mesh_skin(mesh : real, skeleton : real) : real;
+
+// A skin for a vertex buffer of your own. count records of s32 joint and 16 f32 (the inverse bind matrix, as GameMaker matrices are). The joint numbers in your vertices are the record numbers
+[global, bind = typed_gml]
+function ozz_skin_create(skeleton : real, [type_hint = buffer] buffer : gmval, offset : int32, count : int32) : real;
+
+// Matrices per character
+[global, bind = typed_gml]
+function ozz_skin_joint_count(skin : real) : int32;
+
+// Vertices of a part, -1 = of the whole mesh
+[global, bind = typed_gml]
+function ozz_skin_vertex_count(skin : real, part : int32) : int32;
+
+// Writes the mesh for a vertex buffer. part -1 = all. copies: the mesh this many times, each with its own set of matrices, to draw several characters at once. Returns the vertices.
+// 56 bytes each: f32 position xyz, f32 normal xyz, u8 colour rgba, f32 uv, u8 joints x4, f32 weights x4. ozz_vertex_format() has the format
+[global, bind = typed_gml]
+function ozz_skin_write_vertices(skin : real, part : int32, copies : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// Writes the mesh in the pose of a character, in the room, for games without a skinning shader: f32 position xyz, f32 normal xyz, u8 colour rgba, f32 uv (36 bytes). Returns the vertices
+[global, bind = typed_gml]
+function ozz_skin_write_posed(skin : real, character : real, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Characters
+// ---------------------------------------------------------------------------------------------------------------------
+
+// A character in the rest pose at (0, 0, 0). Characters of a group are updated and written together
+[global, bind = typed_gml]
+function ozz_character_create(skeleton : real, group : int32) : real;
+
+// Where it stands. The same as matrix_build(x, y, z, 0, 0, yaw, scale, scale, scale) in a z-up room
+[global, bind = typed_gml]
+function ozz_character_place(character : real, x : real, y : real, z : real, yaw : real, scale : real) : int32;
+
+// OzzCharacterParam value
+[global, bind = typed_gml]
+function ozz_character_get(character : real, param : int32) : real;
+
+// Sets an OzzCharacterParam value
+[global, bind = typed_gml]
+function ozz_character_set(character : real, param : int32, value : real) : int32;
+
+// Value of a curve (ozz_animation_add_curve) in the mix that plays now
+[global, bind = typed_gml]
+function ozz_character_curve(character : real, name : string) : real;
+
+// Turns one joint on top of its animation: matrix_build angles, in the room as the character stands there with yaw 0. Stays until you change it; all 0 = none
+[global, bind = typed_gml]
+function ozz_character_turn_joint(character : real, joint : int32, xrot : real, yrot : real, zrot : real) : int32;
+
+// callback(kind, character, playback, name, value): OzzEventKind, and for a Marker the name and value of ozz_animation_add_event. Called in the frame after. Only the newest animation of each layer reports
+[global, bind = typed_gml]
+function ozz_on_event(callback : func) : int32;
+
+// No more calls. ozz_destroy_all does this too
+[global, bind = typed_gml]
+function ozz_on_event_clear() : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Layers and playing. Layer 0 is the whole body; higher layers (up to 15) cover the ones below, as far as their weight and mask say
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Plays an animation and fades from what the layer played, in `fade` seconds. Returns the playback. 0 = failed
+[global, bind = typed_gml]
+function ozz_play(character : real, layer : int32, animation : real, fade : real, loop : bool, speed : real) : real;
+
+// Plays a blend space: add animations with ozz_blend_add and move its point with OzzPlaybackParam.BlendX / BlendY. The steps of its animations stay together
+[global, bind = typed_gml]
+function ozz_play_blend(character : real, layer : int32, fade : real, speed : real) : real;
+
+// An animation of a blend space and its point, such as the speed it was made for. y = 0 when there is only one direction
+[global, bind = typed_gml]
+function ozz_blend_add(playback : real, animation : real, x : real, y : real) : int32;
+
+// OzzPlaybackParam value
+[global, bind = typed_gml]
+function ozz_playback_get(playback : real, param : int32) : real;
+
+// Sets an OzzPlaybackParam value
+[global, bind = typed_gml]
+function ozz_playback_set(playback : real, param : int32, value : real) : int32;
+
+// OzzLayerParam value
+[global, bind = typed_gml]
+function ozz_layer_get(character : real, layer : int32, param : int32) : real;
+
+// Sets an OzzLayerParam value
+[global, bind = typed_gml]
+function ozz_layer_set(character : real, layer : int32, param : int32, value : real) : int32;
+
+// Moves the weight of a layer over time
+[global, bind = typed_gml]
+function ozz_layer_fade(character : real, layer : int32, weight : real, seconds : real) : int32;
+
+// Fades out everything on a layer. Layer 0 goes to the rest pose
+[global, bind = typed_gml]
+function ozz_layer_stop(character : real, layer : int32, fade : real) : int32;
+
+// Moves time on and poses every visible character of a group; -1 = all groups. Once per step, with delta_time / 1000000
+[global, bind = typed_gml]
+function ozz_update(group : int32, seconds : real) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// IK. It runs after the animations, by itself, when something reads the pose: set the targets after ozz_update
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Two-bone IK: an arm (shoulder, elbow, hand) or a leg. Does nothing until ozz_ik_target
+[global, bind = typed_gml]
+function ozz_ik_create(character : real, start : int32, middle : int32, finish : int32) : real;
+
+// Where the last joint goes, in the room
+[global, bind = typed_gml]
+function ozz_ik_target(ik : real, x : real, y : real, z : real, weight : real) : int32;
+
+// Direction in the room the elbow or knee points to. (0, 0, 0) = as in the animation
+[global, bind = typed_gml]
+function ozz_ik_pole(ik : real, x : real, y : real, z : real) : int32;
+
+// OzzIkParam value
+[global, bind = typed_gml]
+function ozz_ik_get(ik : real, param : int32) : real;
+
+// Sets an OzzIkParam value
+[global, bind = typed_gml]
+function ozz_ik_set(ik : real, param : int32, value : real) : int32;
+
+// Look-at: turns a joint (head, or a hand with a gun) and `chain` joints above it in the tree (neck, spine). Does nothing until ozz_aim_target
+[global, bind = typed_gml]
+function ozz_aim_create(character : real, joint : int32, chain : int32) : real;
+
+// What it looks at, in the room. Weight 0 = looks ahead again
+[global, bind = typed_gml]
+function ozz_aim_target(aim : real, x : real, y : real, z : real, weight : real) : int32;
+
+// OzzAimParam value
+[global, bind = typed_gml]
+function ozz_aim_get(aim : real, param : int32) : real;
+
+// Sets an OzzAimParam value
+[global, bind = typed_gml]
+function ozz_aim_set(aim : real, param : int32, value : real) : int32;
+
+// Foot placement of one leg. Make one for each leg: the hips go down so that the lowest foot reaches the ground
+[global, bind = typed_gml]
+function ozz_foot_create(character : real, hip : int32, knee : int32, ankle : int32) : real;
+
+// The ground under the foot: its height, and the direction away from it. Look for it at OzzFootParam.X / Y
+[global, bind = typed_gml]
+function ozz_foot_ground(foot : real, z : real, normal_x : real, normal_y : real, normal_z : real) : int32;
+
+// OzzFootParam value
+[global, bind = typed_gml]
+function ozz_foot_get(foot : real, param : int32) : real;
+
+// Sets an OzzFootParam value
+[global, bind = typed_gml]
+function ozz_foot_set(foot : real, param : int32, value : real) : int32;
+
+// All feet of the visible characters of a group at once: f64 foot, f32 x, y, z, f32 lift (24 bytes). Returns the feet
+[global, bind = typed_gml]
+function ozz_feet_read(group : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// The ground for the feet of ozz_feet_read, in the same order: f32 z, f32 normal x, y, z (16 bytes). Returns the feet
+[global, bind = typed_gml]
+function ozz_feet_ground(group : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Reading the pose
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Where a joint is in the room
+[global, bind = typed_gml, type_hint = `OzzVec3`]
+function ozz_joint_position(character : real, joint : int32) : gmval;
+
+// Matrix of a joint in the room, 16 f32, for something it holds: ozz_joint_matrix in GMOzz_Tools returns it as an array. Returns the bytes
+[global, bind = typed_gml]
+function ozz_joint_write(character : real, joint : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// Matrices of every joint, 16 f32 each. Returns the joints
+[global, bind = typed_gml]
+function ozz_joints_write(character : real, space : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// Matrix of the same joint of every visible character of a group, 16 f32 each. Returns the characters
+[global, bind = typed_gml]
+function ozz_group_joint_write(group : int32, joint : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// The final pose relative to the parents: 10 f32 per joint, like ozz_animation_sample. Returns the joints
+[global, bind = typed_gml]
+function ozz_pose_write(character : real, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// Skinning matrices of one character for the shader. Returns the bytes
+[global, bind = typed_gml]
+function ozz_character_write_skin(character : real, skin : real, layout : int32, space : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// Skinning matrices in the room of every visible character of a group that has the skeleton of the skin, in the order they were made. Returns the characters
+[global, bind = typed_gml]
+function ozz_write_skins(group : int32, skin : real, layout : int32, [type_hint = buffer] buffer : gmval, offset : int32) : int32;
+
+// Visible characters of a group; -1 = all groups
+[global, bind = typed_gml]
+function ozz_group_count(group : int32) : int32;
+
+// Box around its joints in the room
+[global, bind = typed_gml, type_hint = `OzzBox`]
+function ozz_character_bounds(character : real) : gmval;
