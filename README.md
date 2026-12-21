@@ -231,6 +231,11 @@ a crowd, the autotest, and the benchmark. Pictures: [docs/screenshots](docs/scre
 - `tools/gen_demo_yy.py` writes the project files of the demo, `tools/make_reference.py` the poses the autotest compares with.
 - `tools/compose_gltf.py` makes a project with GMglTF in it, to test the extra.
 
+## Support
+
+GMOzz is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
+
 ## Licences
 
 GMOzz: free to use, also in games you sell. Your game's credits must say "Uses GMOzz by Kaguva Games". See [LICENSE](LICENSE).
