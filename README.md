@@ -23,9 +23,10 @@ and a glTF reader written in Python for the fox.
 | Linux x64 | yes | 714 passed, 0 failed, on Ubuntu 24.04 in a virtual machine |
 | HTML5 | yes | 714 passed, 0 failed, in Edge |
 | Android | arm64-v8a, armeabi-v7a, x86_64 | 714 passed, 0 failed, on the Android 15 emulator (arm64) |
-| iOS | device and simulator | not run: the demo app links, nobody has started it |
+| iOS | device and simulator | 714 passed, 0 failed, on a real iPhone 13 |
+| Pixel 9 (real phone, Android 17) | arm64-v8a | 714 passed, 0 failed (2026-12-22) |
 
-Not tried: a real phone, 32-bit Android, YYC builds, Firefox and Safari, a Mac with an Intel processor.
+Not tried: 32-bit Android on a real phone, YYC builds, Firefox and Safari, a Mac with an Intel processor.
 
 HTML5 needs WebAssembly SIMD: Chrome and Edge 91, Firefox 89, Safari 16.4 or newer. Set WebGL to Required in the HTML5
 options. iOS and Android (ARM) use ozz's plain maths, because ozz has no ARM NEON version.
@@ -48,8 +49,9 @@ Each character mixes two animations of 53 joints (idle and walk, or walk and jog
 | --- | --- | --- |
 | Mac mini M1 | about 1,000 | about 145 |
 | i7-7700HQ with Intel HD 630 | 140 to 200 | 31 to 37 |
+| Pixel 9 (the screen holds it at 60) | about 800 | about 100 |
 
-The Windows computer was doing other work during the three runs, so its numbers move. There are no useful numbers for phones, browsers
+The Windows computer was doing other work during the three runs, so its numbers move. There are no useful numbers for browsers, the emulator
 or Linux: those tests ran on an emulator or drew without a graphics card.
 
 The poses are the small part. Drawing sets the limit: GameMaker has no index buffers, so a mesh of 13,744 triangles costs
