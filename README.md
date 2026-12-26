@@ -11,6 +11,20 @@ function starts with `ozz_`. One API on Windows, macOS, Linux, Android, iOS and 
 - Writes the matrices for a skinning shader into a buffer: one call for a whole crowd. The shader is included.
 - Changes animations at run time: crop, make additive, take the root motion out, build them from your own keys.
 
+## When to use it
+
+**A good choice for:**
+
+- 3D characters that blend walking and running, aim, look at things and keep their feet on uneven ground.
+- 3D crowds: about 800 light characters at 60 fps on a Pixel 9, each with 1,754 triangles.
+- Footsteps and hits in time with the animation, and swords or hats fixed to a bone.
+
+**Better with something else:**
+
+- One 3D character that plays a clip or fades between two: GMglTF does that, and it also reads FBX files.
+- Faces animated with shape keys (morph targets): they are not included here, but GMglTF plays them from glTF files.
+- 2D characters: normal sprites are simpler, or GMSkelPlayer for characters with bones.
+
 ## Status
 
 Checked on 2026-12-12 with runtime 2024.14.4.268. The autotest compares poses with numbers worked out another way: formulas in GML,
