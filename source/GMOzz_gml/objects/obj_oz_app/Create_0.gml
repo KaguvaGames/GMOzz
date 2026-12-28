@@ -1,7 +1,9 @@
 /// The demo's controller: shows one page at a time, and runs the autotest
 pages = [DemoPlayer, DemoLook, DemoFeet, DemoLayers, DemoGlb, DemoCrowd];
-names = ["1 Player", "2 Look", "3 Feet", "4 Layers", "5 GLB", "6 Crowd", "7 Tests", "8 Benchmark"];
+names = ["1 Player", "2 Look", "3 Feet", "4 Layers", "5 GLB", "6 Crowd", "7 Tests", "8 Benchmark", "9 Show"];
 page = -1;
+show = false;
+autotest = false;
 scene = undefined;
 draw_set_font(-1);
 display_set_gui_size(DEMO_W, DEMO_H);
@@ -11,7 +13,12 @@ open_page = function(_page)
     if (scene != undefined) scene.clean();
     scene = undefined;
     page = _page;
-    if (_page < 6)
+    if (_page == 8)
+    {
+        scene = new DemoShow(show);
+        scene.auto = autotest;
+    }
+    else if (_page < 6)
     {
         var _make = pages[_page];
         scene = new _make();
@@ -25,7 +32,10 @@ open_page = function(_page)
 // benchmark, then the log file, and the game ends
 autotest = DEMO_AUTOTEST || (os_browser == browser_not_a_browser && environment_get_variable("GMOZZ_AUTOTEST") != "");
 for (var _i = 0; _i <= parameter_count(); _i++) if (string_pos("autotest", parameter_string(_i)) > 0) autotest = true;
-order = [6, 0, 1, 2, 3, 4, 5, 7];
+order = [6, 0, 1, 2, 3, 4, 5, 8, 7];
+// GMOZZ_SHOW=1: the film of the showcase, 30 pictures for each second in the folder show
+show = os_browser == browser_not_a_browser && environment_get_variable("GMOZZ_SHOW") != "";
+film_frames = 0;
 turn = -1;
 shot = "";
 hold = false;
@@ -46,4 +56,5 @@ if (autotest) exception_unhandled_handler(function(_e)
     }
     return 1;
 });
-else open_page(0);
+else open_page(8);
+if (show) surface_resize(application_surface, 1920, 1080);

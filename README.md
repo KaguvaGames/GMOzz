@@ -1,5 +1,7 @@
 # GMOzz
 
+![814 dancers and runners in sixteen rings, in the demo](docs/rings.jpg)
+
 Skeletal 3D animation for GameMaker with [ozz-animation](https://github.com/guillaumeblanc/ozz-animation) 0.17.0. Every
 function starts with `ozz_`. One API on Windows, macOS, Linux, Android, iOS and HTML5 (the same C++ compiled to WebAssembly).
 
@@ -236,7 +238,11 @@ Copy `ExtensionCore` and `GMOzz` from `source/GMOzz_gml/extensions`, and the scr
 
 ## Demo
 
-Keys 1 to 8, or click: player with root motion, look-at and reaching, feet on uneven ground, layers, from `.glb` to a character,
+Keys 1 to 9, or click. 9 is the showcase, which opens first: 814 dancers and runners in sixteen turning rings. On a Mac mini M1 all their poses
+take 1.1 ms on 8 threads, and the matrices for the shader 0.6 ms. Its look is the shader `sh_oz_show`, part of the demo. `GMOZZ_SHOW=1` saves it as
+pictures, 30 for each second, in the folder `show` of the save folder.
+
+The others: player with root motion, look-at and reaching, feet on uneven ground, layers, from `.glb` to a character,
 a crowd, the autotest, and the benchmark. Pictures: [docs/screenshots](docs/screenshots).
 
 ## Building

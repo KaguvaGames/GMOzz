@@ -10,7 +10,7 @@ from demo_templates import *
 EV = {"Create_0": (0, 0), "Step_0": (0, 3), "Draw_0": (0, 8), "Draw_64": (64, 8), "Draw_75": (75, 8)}
 d = os.path.join(G, 'objects', 'obj_oz_app')
 write(os.path.join(d, 'obj_oz_app.yy'), object_yy('obj_oz_app', [EV[f[:-4]] for f in sorted(os.listdir(d)) if f.endswith('.gml')], None))
-SCRIPTS = ["scr_oz_demo", "scr_oz_tests", "scr_oz_bench"]
+SCRIPTS = ["scr_oz_demo", "scr_oz_show", "scr_oz_tests", "scr_oz_bench"]
 for s in SCRIPTS:
     write(os.path.join(G, 'scripts', s, s + '.yy'), script_yy(s))
 # the crowd's shader is the skinning shader with more room; all share the pixel shader
@@ -21,9 +21,9 @@ NOTE = "// Three vec4 for each joint. Phones may have room for only 256 vec4 in 
 assert '#define MAX_JOINTS 64' in skinned and NOTE in skinned
 write(os.path.join(G, 'shaders', 'sh_oz_crowd', 'sh_oz_crowd.vsh'), '// Made by tools/gen_demo_yy.py from sh_oz_skinned: several characters in one vertex_submit. For desktops\n'
       + skinned.replace('#define MAX_JOINTS 64', '#define MAX_JOINTS 256').replace(NOTE, ''))
-SHADERS = ['sh_oz_skinned', 'sh_oz_crowd', 'sh_oz_plain']
+SHADERS = ['sh_oz_skinned', 'sh_oz_crowd', 'sh_oz_plain', 'sh_oz_show']
 for s in SHADERS:
-    if s != 'sh_oz_skinned':
+    if s not in ('sh_oz_skinned', 'sh_oz_show'): # the showcase has a look of its own
         write(os.path.join(G, 'shaders', s, s + '.fsh'), read('sh_oz_skinned/sh_oz_skinned.fsh'))
     write(os.path.join(G, 'shaders', s, s + '.yy'), shader_yy(s))
 write(os.path.join(G, 'rooms', 'rm_oz_demo', 'rm_oz_demo.yy'), room_yy('rm_oz_demo', ['obj_oz_app']))

@@ -1,13 +1,14 @@
 /// @desc Texts
+if (show) exit;
 for (var _i = 0; _i < array_length(names); _i++)
 {
-    var _w = DEMO_W / 8, _x = _i * _w;
+    var _w = DEMO_W / 9, _x = _i * _w;
     draw_set_color(_i == page ? #2f6f8f : #26313d);
     draw_rectangle(_x + 2, 4, _x + _w - 3, 40, false);
-    demo_text(_x + 14, 13, names[_i]);
+    demo_text(_x + 10, 13, names[_i]);
 }
 if (!ozz_is_ready()) { demo_text(24, 60, "loading..."); exit; }
-if (page >= 0 && page < 6)
+if (page >= 0 && (page < 6 || page == 8))
 {
     demo_text(24, 52, scene.title, c_white, 1.4);
     demo_text(24, 84, scene.help, #9fb3c8);
