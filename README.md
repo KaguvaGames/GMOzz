@@ -255,12 +255,12 @@ a crowd, the autotest, and the benchmark. Pictures: [docs/screenshots](docs/scre
 
 ## Support
 
-GMOzz is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+GMOzz is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva
 on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
 
 ## Licences
 
-GMOzz: free to use, also in games you sell. Your game's credits must say "Uses GMOzz by Kaguva Games". See [LICENSE](LICENSE).
+GMOzz: free to use, also in games you sell. Your game's credits must say "Uses GMOzz by Kaguva". See [LICENSE](LICENSE).
 ozz-animation and cgltf: MIT. Include [LICENSE](LICENSE) with your game.
 
 The demo's character and its animations are from the Universal Animation Library by Quaternius (CC0), converted by the ozz project.
