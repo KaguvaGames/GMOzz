@@ -39,7 +39,7 @@ and a glTF reader written in Python for the fox.
 | Linux x64 | yes | 732 passed, 0 failed, on Ubuntu 24.04 in a virtual machine (2027-01-02) |
 | HTML5 | yes | 732 passed, 0 failed, in Edge (2027-01-02) |
 | Android | arm64-v8a, armeabi-v7a, x86_64 | 714 passed, 0 failed, on the Android 15 emulator (arm64) |
-| iOS | device and simulator | 714 passed, 0 failed, on a real iPhone 13 |
+| iOS | device and simulator | 732 passed, 0 failed, on a real iPhone 13; every page of the demo ran at 60 frames a second (2027-01-02) |
 | Pixel 9 (real phone, Android 17) | arm64-v8a | 714 passed, 0 failed (2026-12-22) |
 
 Not tried: 32-bit Android on a real phone, YYC builds, Firefox and Safari, a Mac with an Intel processor.

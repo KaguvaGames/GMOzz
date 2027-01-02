@@ -18,6 +18,7 @@ void main()
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.35);
     vec2 e = v_at - 0.5;
     c *= 1.0 - u_set.w * dot(e, e);
-    float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    vec2 dot_at = gl_FragCoord.xy; // phones keep gl_FragCoord in half precision, which ends at 65504: without this copy a corner turns black
+    float n = fract(sin(dot(dot_at, vec2(12.9898, 78.233))) * 43758.5453);
     gl_FragColor = vec4(c + (n - 0.5) / 255.0, 1.0);
 }
