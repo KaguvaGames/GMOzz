@@ -1,0 +1,9 @@
+{
+  "$GMShader":"",
+  "%Name":"sh_oz_glow",
+  "name":"sh_oz_glow",
+  "parent":{"name":"Shaders","path":"folders/Demo/Shaders.yy",},
+  "resourceType":"GMShader",
+  "resourceVersion":"2.0",
+  "type":1,
+}

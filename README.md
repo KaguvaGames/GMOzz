@@ -34,10 +34,10 @@ and a glTF reader written in Python for the fox.
 
 | Platform | Built | Autotest |
 | --- | --- | --- |
-| Windows x64 | yes | 714 passed, 0 failed |
-| macOS (arm64 and x64) | yes | 714 passed, 0 failed, on an M1 |
-| Linux x64 | yes | 714 passed, 0 failed, on Ubuntu 24.04 in a virtual machine |
-| HTML5 | yes | 714 passed, 0 failed, in Edge |
+| Windows x64 | yes | 732 passed, 0 failed (2027-01-02) |
+| macOS (arm64 and x64) | yes | 732 passed, 0 failed, on an M1 (2027-01-02) |
+| Linux x64 | yes | 732 passed, 0 failed, on Ubuntu 24.04 in a virtual machine (2027-01-02) |
+| HTML5 | yes | 732 passed, 0 failed, in Edge (2027-01-02) |
 | Android | arm64-v8a, armeabi-v7a, x86_64 | 714 passed, 0 failed, on the Android 15 emulator (arm64) |
 | iOS | device and simulator | 714 passed, 0 failed, on a real iPhone 13 |
 | Pixel 9 (real phone, Android 17) | arm64-v8a | 714 passed, 0 failed (2026-12-22) |
@@ -210,7 +210,9 @@ with one `vertex_submit`. `ozz_character_set(c, OzzCharacterParam.Visible, 0)` s
   `MAX_JOINTS` for desktops. Skins can have 256 joints in their vertices.
 - **No skinning shader?** `ozz_skin_write_posed` moves the vertices itself.
 - **Order.** The IK runs after the animations, when something reads the pose: set its targets after `ozz_update`, every step.
-- **Foot placement uses one flat piece of ground per foot.** Where the ground bends under a foot, the toes can dip into it a little.
+- **Foot placement uses one flat piece of ground per foot.** Where the ground bends under a foot, the toes can dip
+  into it. Measured on the demo's trail, where people run over stones and stairs: 20 of 5760 toes were more than 5 cm under the
+  ground, the worst 15 cm. The self-test fails from 35 of them on, or when one is deeper than 20 cm.
 - **Events** are called in the frame after, and only from the newest animation of each layer.
 - **Two animations that should blend** need the same skeleton. `ozz_gltf_animation` finds joints by name, so one file with the
   mesh and others with only animations work.
@@ -241,6 +243,18 @@ Copy `ExtensionCore` and `GMOzz` from `source/GMOzz_gml/extensions`, and the scr
 Keys 1 to 9, or click. 9 is the showcase, which opens first: 814 dancers and runners in sixteen turning rings. On a Mac mini M1 all their poses
 take 1.1 ms on 8 threads, and the matrices for the shader 0.6 ms. Its look is the shader `sh_oz_show`, part of the demo. `GMOZZ_SHOW=1` saves it as
 pictures, 30 for each second, in the folder `show` of the save folder.
+
+![Four pages of the demo: Race, Trail, Orb and Duel](docs/scenes.jpg)
+
+The race picture is from a film of the demo, with 520 runners; the page that you play has 150.
+
+Four more pages are scenes of a game, on the last four tabs (clicks and touch):
+- **Trail**: a group walks, jogs and sprints over hills, stones and stairs; hold the mouse to go faster. Blending by speed, and both feet on the ground.
+- **Duel**: a knight among goblins (arrow keys, F or the mouse strikes). The legs run on while the arms strike: layers.
+- **Orb**: wizards follow a bird with eyes, head and back, and point their wands at it.
+- **Race**: 150 runners on a bridge, each with a pace of their own (36 on phones and in browsers).
+
+Their clothes, capes, light and landscape are the demo's own shaders and scripts (`scr_oz_stage` and the others), not part of the extension.
 
 The others: player with root motion, look-at and reaching, feet on uneven ground, layers, from `.glb` to a character,
 a crowd, the autotest, and the benchmark. Pictures: [docs/screenshots](docs/screenshots).

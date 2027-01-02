@@ -1259,3 +1259,53 @@ function ot_lifetime()
     ot_near(ozz_stat(OzzStat.Handles), 0, 0, "destroy_all");
     ot_near(ozz_stat(OzzStat.Characters), 0, 0, "no characters");
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+/// The large scenes, after six seconds of each: does the extension do there what one sees?
+function ot_page(_name, _scene)
+{
+    global.ot.part = "page " + _name;
+    var _seen = ds_map_create(), _i, _k, _s = _scene.surfaces[4], _q, _p;
+    if (ot_ok(surface_exists(_s), "a picture"))
+    {
+        for (_i = 0; _i < 12; _i++) for (_k = 0; _k < 8; _k++) _seen[? surface_getpixel(_s, surface_get_width(_s) * (_i + 0.5) / 12, surface_get_height(_s) * (_k + 0.5) / 8)] = true;
+        ot_ok(ds_map_size(_seen) > 30, $"{ds_map_size(_seen)} colours in 96 points of the picture");
+    }
+    ds_map_destroy(_seen);
+    if (_name == "Trail")
+    {
+        // everybody runs, and for a whole round of the trail the toes stay over the ground. On the edge of a step one may dip in for
+        // a moment: a foot knows one flat piece of ground only
+        for (_i = 0; _i < 4; _i++) ot_ok(_scene.friends[_i].pace > 2, $"friend {_i} runs at {_scene.friends[_i].pace} m/s");
+        var _under = 0, _least = 0;
+        repeat (720)
+        {
+            _scene.clock += 1 / 60;
+            _scene.act();
+            for (_i = 0; _i < 4; _i++)
+            {
+                _q = _scene.friends[_i];
+                for (_k = 0; _k < 2; _k++)
+                {
+                    _p = ozz_joint_position(_q.c, _k == 0 ? _scene.hero.toe_l : _scene.hero.toe_r);
+                    _p = _p.z - oz_trail_ground(_p.x, _p.y);
+                    if (_p < -0.05) _under++;
+                    _least = min(_least, _p);
+                }
+            }
+        }
+        ot_ok(_under < 35, $"{_under} of 5760 toes more than 5 cm under the ground, the lowest {_least} m");
+        ot_ok(_least > -0.2, $"no toe deeper than 20 cm: {_least} m");
+        ot_log($"page Trail: {_under} of 5760 toes more than 5 cm under the ground, the lowest {_least} m");
+        ot_ok(_scene.steps > 20, $"{_scene.steps} steps, from the marker events");
+    }
+    if (_name == "Duel") ot_ok(_scene.hits > 0, $"{_scene.hits} goblins hit");
+    if (_name == "Orb")
+    {
+        _k = 0;
+        for (_i = 0; _i < array_length(_scene.folk_); _i++) if (_scene.folk_[_i].good > 0.985) _k++;
+        ot_ok(_k >= array_length(_scene.folk_) - 2, $"{_k} of {array_length(_scene.folk_)} wands point at the bird");
+    }
+    if (_name == "Race") ot_ok(ozz_stat(OzzStat.Characters) == _scene.count + array_length(_scene.crowd.folk), $"{ozz_stat(OzzStat.Characters)} characters on the bridge");
+    ot_log($"page {_name}: looked at");
+}

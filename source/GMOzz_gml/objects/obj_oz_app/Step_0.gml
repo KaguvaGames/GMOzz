@@ -2,16 +2,16 @@
 if (!ozz_is_ready()) exit; // a browser that loads the WebAssembly part late
 if (!autotest)
 {
-    for (var _i = 0; _i < array_length(names); _i++) if (keyboard_check_pressed(ord(string(_i + 1)))) open_page(_i);
-    if (mouse_check_button_pressed(mb_left) && device_mouse_y_to_gui(0) < 44) open_page(clamp(device_mouse_x_to_gui(0) div (DEMO_W / 9), 0, 8));
+    for (var _i = 0; _i < 9; _i++) if (keyboard_check_pressed(ord(string(_i + 1)))) open_page(_i);
+    if (mouse_check_button_pressed(mb_left) && device_mouse_y_to_gui(0) < 44) open_page(clamp(device_mouse_x_to_gui(0) div (DEMO_W / array_length(names)), 0, array_length(names) - 1));
 }
 else
 {
     frames++;
     time += min(delta_time / 1000000, 0.05); // the time the pages see
     if (turn < 0 && frames < 30) exit; // let the window appear
-    var _over = turn < 0 || ((page < 6 || page == 8) && time > 6.2) || (page == 6 && global.ot.done && frames > 5) || (page == 7 && scene.done);
-    if (page >= 0 && (page < 6 || page == 8))
+    var _over = turn < 0 || ((page < 6 || page >= 8) && time > 6.2) || (page == 6 && global.ot.done && frames > 5) || (page == 7 && scene.done);
+    if (page >= 0 && (page < 6 || page >= 8))
     {
         // two moments of each page
         if (time > 1.75 && moment == 0) { shot = "a"; moment++; }
@@ -22,6 +22,7 @@ else
         if (page == 6 || page == 7) shot = "a";
         if ((page == 6 || page == 7) && !hold) { hold = true; exit; } // one more frame for the picture
         hold = false;
+        if (page > 8) ot_page(names[page], scene);
         turn++;
         frames = 0;
         time = 0;
