@@ -538,7 +538,7 @@ function oz_cast_mesh(cell = 0) {
                 at[k] = have;
             }
             if (at[0] == at[1] || at[1] == at[2] || at[0] == at[2]) continue;
-            for (k = 0; k < 3; k++) buffer_copy(b, at[k], 56, out, (count * 3 + k) * 56);
+            for (k = 0; k < 3; k++) oz_copy_point(b, at[k], out, (count * 3 + k) * 56);
             count++;
         }
         buffer_delete(b);

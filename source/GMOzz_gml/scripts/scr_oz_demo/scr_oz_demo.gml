@@ -85,6 +85,12 @@ function OzHero() constructor
     };
 }
 
+/// Copies one vertex of 56 bytes. Not with buffer_copy: in a browser it goes through the whole source each time, which took minutes here
+function oz_copy_point(_from, _at, _to, _where)
+{
+    for (var _i = 0; _i < 56; _i += 4) buffer_poke(_to, _where + _i, buffer_u32, buffer_peek(_from, _at + _i, buffer_u32));
+}
+
 /// A mesh with fewer triangles for crowds and for the distance: vertices in the same cell become one. The skin stays the same, only the
 /// vertex buffer is another one. As many copies as the crowd's shader draws at once
 function oz_hero_light(_cell = 0.05)
@@ -103,9 +109,10 @@ function oz_hero_light(_cell = 0.05)
             _at[_k] = _have;
         }
         if (_at[0] == _at[1] || _at[1] == _at[2] || _at[0] == _at[2]) continue;
-        for (var _k = 0; _k < 3; _k++) { buffer_copy(_b, _at[_k], 56, _out, _h.light_triangles * 168 + _k * 56); }
+        for (var _k = 0; _k < 3; _k++) oz_copy_point(_b, _at[_k], _out, _h.light_triangles * 168 + _k * 56);
         _h.light_triangles++;
     }
+    buffer_set_used_size(_out, _h.light_triangles * 168);
     var _bytes = _h.light_triangles * 168, _all = buffer_create(_bytes * _h.crowd_copies, buffer_fixed, 1);
     for (var _c = 0; _c < _h.crowd_copies; _c++)
     {
